@@ -21,4 +21,5 @@ The judge is Claude Sonnet, called through a paid gateway with this blind prompt
 | HABS control (real 1962) | REAL 96 | film-edge marks, motion-blurred people, halation |
 | v2 | CGI 95 | procedural-looking coffers, white placeholder floor patch, box benches, clean walls, blank glass |
 | v3 | CGI 93 | Voronoi-blob coffers, uniform clay surfaces, digital grain, perfect GI, box benches |
-| v4 | (pending) | square stepped coffers with rosettes, soot/AO grime and streaks, real glazing, slatted oak benches, clumped multi-scale grain plus lens softness |
+| v4 | CGI 90 | regular coffers with identical bosses, uniform plaster, soft GI sun patch, box-like benches, mushy capitals, flat floor |
+| v5 | CGI 88 | mannequin people, coffers still too regular, walls read uniform grey (grime lost in film pass), soft sun edges, blown glazing, simplified capitals |

@@ -131,13 +131,21 @@ class MB:
 def coffer(u, v, P=4.4):  # v2: HABS 05/06 show big octagonal coffers, ~4-5 m pitch (v1 2.7 read as bubbles)
     p = (u / P - math.floor(u / P + 0.5)) * P; q = (v / P - math.floor(v / P + 0.5)) * P
     ap, aq = abs(p), abs(q)
+    # v5: hand-cast variation per coffer (judge v4: "mathematical regularity, identical bosses")
+    ci = math.floor(u / P + 0.5); cj = math.floor(v / P + 0.5)
+    hsh = (math.sin(ci * 12.9898 + cj * 78.233) * 43758.5453) % 1.0
+    hs2 = (math.sin(ci * 39.346 + cj * 11.135) * 24634.6345) % 1.0
+    p += (hs2 - 0.5) * 0.05; q += (hsh - 0.5) * 0.05
+    ap, aq = abs(p), abs(q)
+    dj = 0.9 + 0.2 * hsh; rj = 0.8 + 0.4 * hs2
+    if hsh > 0.93: rj = 0.0  # a few bosses lost/missing
     o = max(ap, aq)  # v4: square stepped coffers with crisp frames (judge read v3 octagons as Voronoi blobs)
     rr = math.hypot(p, q)
-    if rr < P * 0.09: return 0.55  # rosette boss
-    if rr < P * 0.13: return 0.80
-    if o < P * 0.30: return 1.0
-    if o < P * 0.335: return 0.72
-    if o < P * 0.37: return 0.45
+    if rr < P * 0.09 * rj: return 0.55 * dj  # rosette boss
+    if rr < P * 0.13 * rj: return 0.80 * dj
+    if o < P * 0.30: return 1.0 * dj
+    if o < P * 0.335: return 0.72 * dj
+    if o < P * 0.37: return 0.45 * dj
     if o < P * 0.40: return 0.25
     return 0.0
 
@@ -358,6 +366,45 @@ for bx in (-32, -16, 0, 16, 32):
                 bn.box(ax, ax + 0.09, by2 - 0.05, by2 + 0.05, 0.0, 1.1)
 bn.flush("benches", M_WOOD, smooth=True)
 
+# v5: people. Every real HABS/PRR photo of this room has travellers in it; an empty hall reads as CGI.
+# Lathe figures (coat, shoulders, head, hat), dark wool, a few seated on benches. Walkers get a short
+# displacement keyframe so Cycles motion blur smears them like a 1/8 s exposure.
+M_COAT = plain("wool", (0.035, 0.032, 0.03), 0.95)
+M_SKIN = plain("skin", (0.42, 0.3, 0.24), 0.6)
+random.seed(1910)
+def person(x, y, h=1.75, seated=False, walk=None, idx=0):
+    pm = MB(); hm = MB()
+    s = h / 1.75
+    if seated:
+        prof = [(0.0, 0.43), (0.2, 0.43), (0.22, 0.6), (0.2, 0.95), (0.23, 1.15), (0.12, 1.25), (0.0, 1.27)]
+        hz = 1.27
+    else:
+        flare = random.uniform(0.2, 0.3)
+        prof = [(0.0, 0.0), (0.09, 0.0), (0.1, 0.45), (flare, 0.5), (0.2, 1.0), (0.24, 1.38), (0.13, 1.47), (0.0, 1.49)]
+        hz = 1.49
+    pm.lathe(x, y, [(r * s, z * s) for r, z in prof], segs=12)
+    hm.lathe(x, y, [(0.0, hz * s), (0.07 * s, (hz + 0.02) * s), (0.095 * s, (hz + 0.12) * s), (0.07 * s, (hz + 0.22) * s), (0.0, (hz + 0.24) * s)], segs=10)
+    if random.random() < 0.7:  # fedora / homburg
+        pm.lathe(x, y, [(0.0, (hz + 0.2) * s), (0.17 * s, (hz + 0.2) * s), (0.17 * s, (hz + 0.215) * s), (0.1 * s, (hz + 0.22) * s), (0.095 * s, (hz + 0.31) * s), (0.0, (hz + 0.31) * s)], segs=12)
+    o = pm.flush("person_%d" % idx, M_COAT, smooth=True); oh = hm.flush("head_%d" % idx, M_SKIN, smooth=True)
+    if walk is not None:
+        for ob in (o, oh):
+            ob.location = (0, 0, 0); ob.keyframe_insert("location", frame=1)
+            ob.location = (walk[0], walk[1], 0); ob.keyframe_insert("location", frame=2)
+            for fc in ob.animation_data.action.fcurves:
+                fc.extrapolation = "LINEAR"
+                for kp in fc.keyframe_points: kp.interpolation = "LINEAR"
+for i in range(int(OPT.get("people", 34))):
+    x = random.uniform(-L / 2 + 4, L / 2 - 4); y = random.uniform(-R + 2.5, R - 2.5)
+    if abs(y) < 7.2 and any(abs(x - bx) < 5.6 for bx in (-32, -16, 0, 16, 32)):
+        continue
+    ang = random.uniform(0, 2 * math.pi); sp = random.choice([0.0, 0.0, 0.17, 0.17, 0.17])
+    if sp and OPT.get("cam") == "walk": sp = 0.058  # real walking pace at 24 fps; stills keep a 1/8 s-style smear
+    person(x, y, h=random.uniform(1.6, 1.85), walk=(sp * math.cos(ang), sp * math.sin(ang)) if sp else None, idx=i)
+for i in range(14):
+    bx = random.choice((-32, -16, 0, 16, 32)) + random.uniform(-4.5, 4.5); by = random.choice((-6.0, -2.2, 2.2, 6.0))
+    person(bx, by + random.choice((-0.3, 0.3)), h=random.uniform(1.6, 1.8), seated=True, idx=100 + i)
+
 # ---------- light ----------
 sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
 sun.data.energy = float(OPT.get("sun", 7.0)); sun.data.angle = math.radians(0.6)
@@ -415,11 +462,13 @@ sc.render.resolution_x = RES_X; sc.render.resolution_y = RES_Y
 sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Base Contrast"
 sc.view_settings.exposure = float(OPT.get("ev", 0.0))
 sc.render.filepath = OUT
+sc.render.use_motion_blur = True; sc.render.motion_blur_shutter = 1.0 if CAM != "walk" else 0.5
 bpy.ops.wm.save_as_mainfile(filepath="/home/sprite/penn/waiting_room.blend")
 if CAM == "walk":  # frames as PNGs (OUT is a prefix like /path/walk_####); film.py + ffmpeg afterwards
     fs = int(OPT.get("fstart", 1)); fe = int(OPT.get("fend", sc.frame_end))
     sc.frame_start = fs; sc.frame_end = fe
     sc.render.image_settings.file_format = "PNG"
+    sc.render.use_overwrite = False; sc.render.use_placeholder = True  # resumable: a dropped box only loses the frame in flight
     bpy.ops.render.render(animation=True)
 else:
     bpy.ops.render.render(write_still=True)
